@@ -1,0 +1,6 @@
+# Sinty 0.5.5. Same volumes, user, read_only, and Caddy.
+# pids_limit must stay 1024: cgroup v2 counts threads, and 256 was exhausted at idle.
+services:
+  sinty:
+    image: sinty:0.5.5-linux
+    pids_limit: 1024
