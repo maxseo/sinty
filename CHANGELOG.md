@@ -1,6 +1,7 @@
 ## Unreleased
 
 - A plugin runner that cannot start (including spawn EAGAIN when the container process cap is hit) is logged and failed cleanly; it no longer takes down the core as an unhandled ChildProcess `error`.
+- Cloud/Linux Docker compose `pids_limit` is 1024 (cgroup v2 counts threads; 256 was already exhausted when the harness was idle). The setting lives in `packaging/cloud/`.
 - UX: Settings tabs match the Agents card (65px bar, 920px column, cards, custom select, toggles) except Навыки and Расход.
 - UX: Agents card matches sidebar/chat — 65px bar, centered 920px column, persona/AGENTS.md, model accordions, custom select, plugin toggles; projects form removed from the page.
 - UX: chat media (images/video) sit in shared-height rows at natural aspect ratios.

@@ -48,6 +48,7 @@ and a `CHANGELOG.md` line. Project-level overview: [plan](../plan.md), [roadmap]
 
 | Date | Entry | PR | In one line |
 |---|---|---|---|
+| 2026-12-01 | [Cloud pids_limit 1024](2026-12-01-cloud-pids-limit.md) | (open) | Linux Docker `pids_limit` is 1024; `packaging/cloud/` is the source of truth. |
 | 2026-12-01 | [Plugin runner spawn errors](2026-12-01-plugin-runner-spawn-error.md) | (open) | A failed plugin runner spawn (EAGAIN) is logged and rejected; it does not crash the core. |
 | 2026-11-06 | [Settings UX](2026-11-06-settings-ux.md) | (open) | Settings tabs match the Agents card except Skills and Usage. |
 | 2026-11-06 | [Agents card UX](2026-11-06-agents-card-ux.md) | (open) | Agent editor matches sidebar/chat: 65px bar, 920px column, custom select, plugin toggles; projects stay in the left panel. |
