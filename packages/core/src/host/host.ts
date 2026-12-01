@@ -11,6 +11,7 @@ import { agentManifestViolations, agentRuntimeViolations } from "../agent-plugin
 import { CORE_TOOL_NAMES, reservedToolOwner } from "../coretools.js";
 import { checkPublicUrl, NetGuardError, parseAllowPrivate, publicFetch, startGuardProxy, type GuardOptions, type GuardProxy } from "../netguard.js";
 import { findPlugin, pluginDataDir, resolveFsGrants, type LoadedManifest } from "./manifest.js";
+import { listenForRunnerSpawnError, pluginStartSpawnError } from "./runner-spawn-error.js";
 import type { AgentOp, CallCtx, FromChild, NetPublicInit, ProviderWireRequest, RouteInfo, SectionInfo, ToChild, ToolInfo, WireError } from "./protocol.js";
 
 const RUNNER = join(dirname(fileURLToPath(import.meta.url)), "runner.js");
@@ -167,9 +168,21 @@ export class PluginProcess {
     child.stderr?.on("data", (b: Buffer) => this.events.log(this.name, "warn", b.toString().trimEnd()));
     child.on("message", (msg: FromChild) => this.onMessage(msg));
     child.on("exit", (code) => this.onExit(code));
+    let rejectStart: ((err: Error) => void) | undefined;
+    listenForRunnerSpawnError(child, this.name, (err) => {
+      this.events.log(this.name, "error", err.message);
+      rejectStart?.(err);
+    });
 
     const ready = new Promise<void>((resolveReady, reject) => {
       const timer = setTimeout(() => reject(new Error(`plugin ${this.name}: no ready within ${READY_TIMEOUT_MS} ms`)), READY_TIMEOUT_MS);
+      const fail = (err: Error): void => {
+        if (!rejectStart) return;
+        rejectStart = undefined;
+        clearTimeout(timer);
+        reject(err);
+      };
+      rejectStart = fail;
       const onMsg = (msg: FromChild): void => {
         if (msg.t === "ready") {
           clearTimeout(timer);
@@ -223,20 +236,19 @@ export class PluginProcess {
                 : `registers onContextSnapshot without permissions.context ["inspect"]; it gets no snapshots`,
             );
           }
+          rejectStart = undefined;
           resolveReady();
         } else if (msg.t === "fatal") {
-          clearTimeout(timer);
-          child.off("message", onMsg);
-          reject(new Error(`plugin ${this.name}: ${msg.error.message}`));
+          fail(new Error(`plugin ${this.name}: ${msg.error.message}`));
         }
       };
       child.on("message", onMsg);
       child.once("exit", (code) => {
-        clearTimeout(timer);
-        reject(new Error(`plugin ${this.name}: exited with ${code} during start`));
+        fail(new Error(`plugin ${this.name}: exited with ${code} during start`));
       });
     });
 
+    try {
     this.send({
       t: "init",
       manifest: m,
@@ -246,6 +258,12 @@ export class PluginProcess {
       net: { manifest: [...(m.permissions.net ?? []), ...(httpHost(m) ? [httpHost(m)!] : [])], policy: this.netPolicy() },
       paths: { workspace: this.paths.workspace, skills: this.paths.skills, plugin: this.loaded.dir, data: pluginDataDir(this.paths, m.name) },
     });
+    } catch (e) {
+      const err = pluginStartSpawnError(this.name, e);
+      this.events.log(this.name, "error", err.message);
+      if (rejectStart) rejectStart(err);
+      else throw err;
+    }
     await ready;
     this.events.loaded(this.name, m.version);
   }
